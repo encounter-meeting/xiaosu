@@ -1,0 +1,9 @@
+# Q10 错误兜底演练用覆盖文件：只把 IM Worker 的 LLM Key 换成无效值，不改动 .env
+# 用法：
+#   docker compose -f docker-compose.yml -f docker-compose.q10.yml up -d --no-deps im-worker
+#   # 在钉钉里发一条消息 → 应收到「服务暂时不可用」而不是一直转圈
+#   docker compose up -d --no-deps im-worker   # 恢复（不带 -f 覆盖文件即恢复真实 Key）
+services:
+  im-worker:
+    environment:
+      - LLM_API_KEY=sk-invalid-q10-demo

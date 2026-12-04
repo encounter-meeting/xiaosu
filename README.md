@@ -182,6 +182,14 @@ cd frontend && pnpm install && pnpm dev       # 另开终端
 | Q9 | 2030 年的销售目标是多少？ | 拒答，不编造 |
 | Q10 | 把 LLM Key 改成无效值后发消息 | IM 回复友好错误，不无响应 |
 
+> Q10 演练（**不改 `.env`**）：
+> ```bash
+> ./scripts/q10-badkey.sh start          # Windows: powershell -File .\scripts\q10-badkey.ps1 start
+> # 去钉钉发一条消息，应立刻收到「服务暂时不可用，请稍后重试」
+> ./scripts/q10-badkey.sh stop           # 恢复真实 Key
+> ```
+> 原理：用 `docker-compose.q10.yml` 覆盖 IM Worker 的 `LLM_API_KEY`，只影响容器环境变量。
+
 ### Web 后台
 
 - 能看到每次对话的**问题、回答、工具调用、引用、Token、延迟**（`/logs` 页）
