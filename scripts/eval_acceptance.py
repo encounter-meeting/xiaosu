@@ -1,11 +1,16 @@
 """验收自测：直接打运行中的后端，逐条验证 Q1-Q9 + 引用/多用户/替换/删除。"""
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
 import httpx
+
+# 本机开着系统代理时（如 127.0.0.1:7890），对 localhost 的请求会被转发到代理导致 502
+os.environ.setdefault("NO_PROXY", "localhost,127.0.0.1")
+os.environ.setdefault("no_proxy", "localhost,127.0.0.1")
 
 BASE = "http://localhost:8000"
 # 每次运行用独立的会话前缀，避免上一轮的历史影响本次判定

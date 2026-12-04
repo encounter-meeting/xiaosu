@@ -1,10 +1,15 @@
 """容器内修复后的针对性验证：Mock API、引用 meta、同名替换、删除生效。"""
 
 import json
+import os
 import time
 from pathlib import Path
 
 import httpx
+
+# 本机开着系统代理时（如 127.0.0.1:7890），对 localhost 的请求会被转发到代理导致 502
+os.environ.setdefault("NO_PROXY", "localhost,127.0.0.1")
+os.environ.setdefault("no_proxy", "localhost,127.0.0.1")
 
 BASE = "http://localhost:8000"
 ROOT = Path(__file__).resolve().parent.parent

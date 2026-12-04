@@ -27,8 +27,12 @@ def _load(filename: str) -> list[dict]:
 
 
 def _shift_dates(records: list[dict]) -> list[dict]:
-    """把记录里的 date 字段整体平移到以今天为基准，避免演示数据"过期"。"""
-    delta_days = (date.today() - DATA_ANCHOR).days
+    """把记录里的 date 字段整体平移到以今天为基准，避免演示数据"过期"。
+
+    必须按**整周**平移：按天平移会让周一的考勤记录漂到周六，
+    回答里就会出现"周日上班"这种一眼假的数据。
+    """
+    delta_days = ((date.today() - DATA_ANCHOR).days // 7) * 7
     if delta_days == 0:
         return records
     shifted: list[dict] = []
@@ -57,7 +61,7 @@ async def get_attendance(
     start_date: str | None = None,
     end_date: str | None = None,
 ):
-    """查询考勤记录（按员工 ID 和日期范围过滤）。"""
+    """查询考勤记录（按员工 ID 和日期范围过滤，只统计工作日）。"""
     records = _shift_dates(_load("attendance.json"))
 
     # 默认：最近 30 天
@@ -66,11 +70,19 @@ async def get_attendance(
     if not start_date:
         start_date = (date.today() - timedelta(days=30)).isoformat()
 
-    result = [
-        r for r in records
-        if str(r.get("emp_id")) == emp_id
-        and start_date <= r.get("date", "") <= end_date
-    ]
+    result = []
+    for record in records:
+        if str(record.get("emp_id")) != emp_id:
+            continue
+        if not (start_date <= record.get("date", "") <= end_date):
+            continue
+        try:
+            # 周末不计考勤，避免出现"周日上班"这类一眼假的数据
+            if date.fromisoformat(record["date"]).weekday() >= 5:
+                continue
+        except (KeyError, ValueError):
+            pass
+        result.append(record)
     return {"emp_id": emp_id, "start_date": start_date, "end_date": end_date, "records": result}
 
 

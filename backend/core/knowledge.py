@@ -242,6 +242,11 @@ def _embedding_error_message(error: Exception) -> str:
         return "Embedding 服务请求受限，请检查账户额度或稍后重试。"
     if isinstance(status_code, int) and status_code >= 500:
         return "Embedding 服务暂时不可用，请稍后重试。"
+    if type(error).__name__ in ("APIConnectionError", "ConnectError", "ConnectTimeout"):
+        return (
+            "Embedding 服务连接失败（网络或代理问题）：请检查本机网络，"
+            "若开着代理/加速器，把 EMBEDDING_BASE_URL 的域名加入直连规则后重试。"
+        )
     return "Embedding 服务调用失败，请检查网络及服务配置。"
 
 

@@ -224,10 +224,14 @@ async def _tool_search_knowledge(query: str) -> str:
 
 
 async def _call_internal_api(path: str, params: dict | None = None) -> dict:
-    """调用内部 Mock API（后端容器内是 localhost；IM Worker 容器内是 http://backend:8000）。"""
+    """调用内部 Mock API（后端容器内是 localhost；IM Worker 容器内是 http://backend:8000）。
+
+    trust_env=False：内部调用不应走系统代理，否则本机开着 Clash 之类的代理时，
+    localhost 请求会被转发到代理端口，表现为「连接失败 / 502」。
+    """
     s = get_settings()
     base_url = s.internal_api_base
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, trust_env=False) as client:
         resp = await client.get(f"{base_url}/api/internal{path}", params=params)
         resp.raise_for_status()
         return resp.json()
