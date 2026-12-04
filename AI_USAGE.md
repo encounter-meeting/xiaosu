@@ -70,6 +70,8 @@ from simpleeval import EvalWithCompoundTypes
 
 同类还有一次：钉钉 SDK 把连接 `ticket` 明文打进日志，`im_worker.py:29-46` 的 `DingTalkLogFilter` 换成 `[REDACTED]`，顺手修了 SDK 那条 `record.args` 是 dict 而非 tuple 的格式化异常。
 
+还有一次更隐蔽的：钉钉里实测 Q4「员工 001 是哪个部门的？」整条挂掉，回答是「工具执行失败，连接失败」，而同样的问答在 Web 调试页一直是好的。原因是工具层用 `http://localhost:{APP_PORT}` 调自己的 Mock API——后端容器里成立，但 IM Worker 是**另一个容器**，它里面的 `localhost` 不是后端。定位方法是进 `xiaosu-im-worker-1` 里 `python -c "httpx.get('http://localhost:8000/...')"` 复现连接失败、换成 `http://backend:8000` 立刻 200。修复：新增 `INTERNAL_API_BASE_URL` 配置，compose 里给 im-worker 指向 `http://backend:8000`，并补了两条配置测试防回归。教训是"同一个函数在两种部署形态下跑"，验证必须覆盖两种形态，不能只在 Web 端跑通。
+
 ## 4. 怎么验证 AI 生成的代码是对的
 
 1. **Mock LLM 跑循环**：`cd backend && uv run pytest tests/ -v`。四个测试文件、二十余条用例，`patch("core.agent.chat_stream")` 按轮次返回"先 tool_calls、再文本"，不需要真实 Key；`test_reject_when_similarity_below_threshold` 验 0.25 相似度被拒。

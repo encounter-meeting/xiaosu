@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     app_timezone: str = Field(default="Asia/Shanghai", validation_alias="APP_TIMEZONE")
     # 仓库根目录：Docker 内代码在 /app/core，向上三级会算成 /，必须显式指定
     project_root_env: str = Field(default="", validation_alias="PROJECT_ROOT")
+    # 工具调用内部 Mock API 的地址：
+    # 后端容器内可用 localhost；IM Worker 是独立容器，必须指向 compose 服务名 http://backend:8000
+    internal_api_base_url: str = Field(default="", validation_alias="INTERNAL_API_BASE_URL")
 
     # 管理后台
     admin_password: str = Field(default="change-me", validation_alias="ADMIN_PASSWORD")
@@ -87,6 +90,11 @@ class Settings(BaseSettings):
     def db_path(self) -> Path:
         p = Path(self.database_path)
         return p if p.is_absolute() else self.project_root / p
+
+    @property
+    def internal_api_base(self) -> str:
+        """工具调用 Mock API 的基础地址（IM Worker 容器内需指向 backend 服务名）。"""
+        return self.internal_api_base_url.rstrip("/") or f"http://localhost:{self.app_port}"
 
     def validate_required(self) -> list[str]:
         """返回缺失的必填变量名列表（只返回名字，不返回值）。"""

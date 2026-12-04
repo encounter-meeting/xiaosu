@@ -57,6 +57,8 @@ services:
       - DATABASE_PATH=/app/data/xiaosu.db
       - LOG_DIR=/app/logs
       - PROJECT_ROOT=/app
+      # 工具调用自身 Mock API：IM Worker 是独立容器，不能用 localhost
+      - INTERNAL_API_BASE_URL=http://backend:8000
     depends_on:
       backend:
         condition: service_healthy

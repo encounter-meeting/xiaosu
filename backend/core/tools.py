@@ -224,9 +224,9 @@ async def _tool_search_knowledge(query: str) -> str:
 
 
 async def _call_internal_api(path: str, params: dict | None = None) -> dict:
-    """调用本地 Mock API。"""
+    """调用内部 Mock API（后端容器内是 localhost；IM Worker 容器内是 http://backend:8000）。"""
     s = get_settings()
-    base_url = f"http://localhost:{s.app_port}"
+    base_url = s.internal_api_base
     async with httpx.AsyncClient(timeout=10.0) as client:
         resp = await client.get(f"{base_url}/api/internal{path}", params=params)
         resp.raise_for_status()
