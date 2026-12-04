@@ -22,8 +22,8 @@ build/
 data/uploads/
 data/.eval-tmp/
 
-# 日志
-logs/
+# 日志（只忽略仓库根目录的运行日志，避免误伤 frontend/app/logs 等源码目录）
+/logs/
 *.log
 
 # Node / Next.js
