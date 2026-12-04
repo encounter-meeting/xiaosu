@@ -15,13 +15,12 @@ build/
 .mypy_cache/
 .ruff_cache/
 
-# uv
-
 # 鏁版嵁搴撲笌涓婁紶
 *.db
 *.db-wal
 *.db-shm
 data/uploads/
+data/.eval-tmp/
 
 # 鏃ュ織
 logs/
@@ -32,6 +31,7 @@ node_modules/
 .next/
 .turbo/
 frontend/.pnpm-store/
+*.tsbuildinfo
 
 # 绯荤粺
 .DS_Store
@@ -40,8 +40,5 @@ Thumbs.db
 .vscode/
 
 # 鍚戦噺搴撴寔涔呭寲鏁版嵁
+.chroma/
 chroma_data/
-
-# TypeScript 增量构建缓存
-*.tsbuildinfo
-

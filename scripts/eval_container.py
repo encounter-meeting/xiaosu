@@ -98,33 +98,30 @@ def main() -> None:
         print(f"  帧数={result['frames']} tokens={result['meta'].get('tokens_used')} => {'PASS' if ok else 'CHECK'}")
 
     print("\n=== 3. 同名替换（改年假天数 5→7 再换回）===")
+    tmpdir = ROOT / "data" / ".eval-tmp"
+    tmpdir.mkdir(parents=True, exist_ok=True)
     original = (KNOWLEDGE / "员工手册.md").read_text(encoding="utf-8")
     changed = original.replace("5 天年假", "7 天年假", 1)
     assert changed != original, "未找到可替换文本"
-    temp = ROOT / "data" / "tmp_员工手册.md"
-    temp.write_text(changed, encoding="utf-8")
-    upload(temp)
-    doc = wait_indexed("tmp_员工手册.md") if False else None  # 同名替换，文件名不同
-    # 用同名文件覆盖：直接以"员工手册.md"为文件名上传改动后的内容
-    temp2 = ROOT / "data" / "员工手册.md"
-    temp2.write_text(changed, encoding="utf-8")
-    upload(temp2)
+    # 同名文件覆盖：文件名必须仍是「员工手册.md」，才会走替换逻辑
+    same_name = tmpdir / "员工手册.md"
+    same_name.write_text(changed, encoding="utf-8")
+    upload(same_name)
     doc = wait_indexed("员工手册.md")
     print(f"  替换后 chunks={doc['chunk_count']}")
     result = ask("入职满 1 年不满 3 年有几天年假？", "replace-check-1")
     print(f"  回答(期望出现 7 天): {result['text'][:160].replace(chr(10), ' ')}")
     print(f"  => {'PASS' if '7 天' in result['text'] else 'CHECK'}")
     # 还原
-    temp2.write_text(original, encoding="utf-8")
-    upload(temp2)
+    same_name.write_text(original, encoding="utf-8")
+    upload(same_name)
     wait_indexed("员工手册.md")
     result = ask("入职满 1 年不满 3 年有几天年假？", "replace-check-2")
     print(f"  还原后回答(期望 5 天): {result['text'][:160].replace(chr(10), ' ')}")
     print(f"  => {'PASS' if '5 天' in result['text'] else 'CHECK'}")
-    temp.unlink(missing_ok=True)
 
     print("\n=== 4. 删除后不再命中 ===")
-    delete_doc = ROOT / "data" / "临时食堂说明.md"
+    delete_doc = tmpdir / "临时食堂说明.md"
     delete_doc.write_text("# 临时说明\n\n公司食堂在 3 楼，午餐 11:30 开始。\n", encoding="utf-8")
     created = upload(delete_doc)
     wait_indexed("临时食堂说明.md")
@@ -139,6 +136,9 @@ def main() -> None:
     after_hit = "3 楼" in after["text"] or "三楼" in after["text"]
     print(f"  => {'PASS' if not after_hit else 'FAIL'}")
     delete_doc.unlink(missing_ok=True)
+    import shutil
+
+    shutil.rmtree(tmpdir, ignore_errors=True)
 
     print("\n=== 5. 引用 chunk 详情 + 已删除标记 ===")
     result = ask("员工每年有几天年假？", "chunk-check")

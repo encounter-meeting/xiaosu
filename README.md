@@ -190,6 +190,18 @@ cd frontend && pnpm install && pnpm dev       # 另开终端
 - `/chat` 调试页：答案逐 token 出现，引用可点击查看原文并高亮
 - 两个用户交错提问，上下文互不串（三要素会话隔离）
 
+### 自动化自测
+
+```bash
+# Q1-Q9 + 引用可点 + 多用户隔离（需要服务已启动、已灌数据）
+python scripts/eval_acceptance.py
+
+# 额外覆盖：Mock API、同名替换、删除生效、引用原文
+python scripts/eval_container.py
+```
+
+最近一次实测（2026-12-04）：**13/13 通过**；完整记录见 [docs/验收自测报告.md](docs/验收自测报告.md)。
+
 ---
 
 ## 项目结构
