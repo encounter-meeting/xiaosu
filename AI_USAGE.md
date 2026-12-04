@@ -64,7 +64,7 @@ from simpleeval import EvalWithCompoundTypes
 
 **发生了什么**：要求"边生成边显示"。AI 给的 `run_agent` 在工具循环里调的是非流式 `chat()`，整段回答生成完才 `yield final_text` 一次性下发，代码里还留了句自述"直接 yield 已生成完整文本（非流式生成）"——这句注释已随旧实现删掉；前端 SSE 只是把这一整块包成一个 `data:` 帧。
 
-**怎么发现的**：`curl -N` 打 `/api/chat/stream` 只收到一个 data 帧；回头读代码，注释自己招了。更麻烦的是 `HANDOVER.md` 第十节写着"支持真 SSE 流式"，我先信了文档。
+**怎么发现的**：`curl -N` 打 `/api/chat/stream` 只收到一个 data 帧；回头读代码，注释自己招了。更麻烦的是当时的交接文档写着"支持真 SSE 流式"，我先信了文档。
 
 **怎么收拾**：`core/llm.py` 的 `chat_stream` 补工具调用分片累积（协议里 `tool_calls` 按 `index` 分片下发，`arguments` 要拼字符串）；`run_agent` 改成 `async for event in chat_stream(...)`，`delta` 直接 `yield`；补回归测试 `test_agent_streams_in_multiple_frames`，断言帧数 ≥ 2 且 `"".join(frames)` 等于完整句子——只断"有输出"抓不到伪流式。
 
@@ -92,6 +92,6 @@ from simpleeval import EvalWithCompoundTypes
 5. **不让 AI 写"完成度声明"**：注释和文档里"支持真流式"这类话必须由代码事实支撑；现在的做法是从代码和日志摘证据写文档，写完逐条对一遍。
 6. **把 AI 用成 reviewer，而不只是 author**：让它先读我的 diff 找边界漏洞（并发、空结果、超时），比让它从零写新模块产出更稳定——新模块我自己写骨架，AI 填分支。
 
-> 本文不引用 `HANDOVER.md` 里未经代码验证的说法（如 12/3 版第十节的"支持真 SSE 流式"）。
+> 本文只记录能在仓库代码与日志中核实的内容。
 
 > 本文由 AI 编程助手基于项目实际代码与日志起草，待作者核对。
