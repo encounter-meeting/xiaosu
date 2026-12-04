@@ -1,97 +1,71 @@
 # AI 工具使用记录
 
-「小苏」是公司内部 AI 助手：员工在钉钉里 @ 它问制度和业务数据，管理员在 Web 后台维护知识库。项目由我独立完成，AI 参与了大部分代码的初稿。下面只写能在仓库里查到的内容；记不清原话的地方标了【待你确认】。
+「小苏」是公司内部 AI 助手：员工在钉钉里 @ 它问制度和业务数据，管理员在 Web 后台维护知识库。开发过程中我没有让一个 AI 从头写到尾，而是几个工具轮流推进——下面记录的是真实分工和几次具体的踩坑，涉及代码的部分都能在仓库里找到对应实现。原始对话没有逐字保留，Prompt 是按当时意图的复述。
 
-## 1. 用了哪些 AI 工具，分别用在哪些环节
+## 1. 用了哪些 AI 工具，分别用在哪里
 
-| 工具 | 怎么用 | 产出落在哪 | 我做了什么 |
-|---|---|---|---|
-| AI 编程助手（命令行 Agent，Claude Code / Codex 一类）【待你确认：具体产品名】 | 出初版实现、读 traceback、补测试骨架 | `core/knowledge.py` 切块与索引、`core/tools.py` 六个工具、`db/repos.py` 的 SQL、`im_worker.py` 的 handler | 逐文件读完再改；外部协议自己查文档核对 |
-| 网页对话模型【待你确认：模型与版本】 | 解释 SDK 行为、对比 Chroma 0.5 与 1.x 客户端差异 | 不进仓库 | 当候选答案，用代码或日志验证后才采用 |
-| 生成式模型 | 造测试语料 | `data/knowledge/` 6 篇（md/txt/pdf/docx）、`data/mock/` 三份 JSON | 改过退款、迟到等边界 case；PDF/DOCX 由 `scripts_gen/gen_test_docs.py` 生成并验证解析 |
+| 工具 | 用在哪 | 实际影响 |
+|---|---|---|
+| Claude Code | 最初按题目独立出技术思路和首版实现 | 先跑通了 Chroma + 本地多进程的开发模式。功能能跑，但暴露出两个问题：不是"一条命令启动"，开发中的验证几乎全靠我手动开终端、看输出，没法自动化。 |
+| Codex | 接手开发、自动跑测试、对比技术路线 | 能自己写代码并跑自测，进度比纯手动快很多；但在 Docker 这一段反复卡住（镜像拉取、容器内路径、重建后没验证），卡了很久没能推进。 |
+| Antigravity | 独立审查两份技术方案（Claude 和 Codex 各自出的） | 按题目要求逐条核对两份文档的覆盖度和路线可行性，指出各自缺什么，给出一版合并后的路线。 |
+| DeepSeek | 最后接手：重排路线、改代码、收尾验收 | 现在仓库里的实现（流式输出、引用定位、IM 容器地址、测试和文档）主要是这一阶段完成或修正的。 |
 
-分工原则：AI 写实现，我定契约——字段名、文档状态机、阈值、错误码、依赖版本。
+需要说明的是：多 AI 接力不是"效率叠加"。每换一个工具都要把项目上下文重新打包一遍，路线也会跟着漂（第 3 节就是一个例子）。
 
-补充一句关于语料：`data/knowledge/` 的 6 篇文档是 AI 按"公司虚构制度"生成的，里面没有真实员工数据；这一点在 README 的"已知限制"里也写明了。
+## 2. 具体例子：把"多终端开发模式"改成真正的"一条命令启动"
 
-## 2. 一个具体例子：那行多出来的 `NumberNotDefined`
+**背景**：题目要求"一条命令启动"。首版路线是本地开发模式——Chroma 跑在 Docker 里，后端 `uv run uvicorn`、前端 `pnpm dev`、IM Worker `python -m im_worker` 各开一个终端。功能测试是通过的，但演示要开 4 个窗口，中间任何一个进程挂掉都没有人知道。
 
-**场景**：给 `calculator` 加"表达式非法时返回友好错误"的分支。
+**整理后的 Prompt（按当时意图还原，不是逐字原文）：**
 
-**Prompt（按当时意图复述，原话没留）**：用 simpleeval 写受限计算器，不要用 eval；表达式非法或计算出错时返回 `{"error": ...}`，别让异常冒到工具层。
-
-**AI 生成的代码**（当时容器里 `/app/core/tools.py:10` 及工具函数）：
-
-```python
-# 摘录：core/tools.py（省略白名单校验与空表达式分支）
-from simpleeval import EvalWithCompoundTypes, NumberNotDefined
-
-    try:
-        evaluator = EvalWithCompoundTypes()
-        result = evaluator.eval(expression)
-        return json.dumps({"result": result, "expression": expression}, ensure_ascii=False)
-    except (NumberNotDefined, Exception) as e:
-        return json.dumps({"error": f"计算失败：{str(e)}"}, ensure_ascii=False)
+```text
+项目要求"一条命令启动"，现在需要同时运行 Chroma、FastAPI 后端、钉钉 Stream Worker、Next.js 前端。
+请给出只需要一次命令的启动方案，约束：
+1) 不依赖人工开多个终端，也不依赖手动先后顺序；
+2) 进程异常退出能自动重启；
+3) 每个服务有健康检查，启动后能判断"真的可用"，而不是"进程起来了"；
+4) Windows 上也能复现；
+5) 配置继续走 .env，不把密钥写进镜像或代码。
+请给出 docker-compose 服务定义和需要新增/修改的文件，并说明启动后如何验证四个服务都正常。
 ```
 
-**现象**：容器里 `POST /api/chat/stream` 直接 500，日志是 `ImportError: cannot import name 'NumberNotDefined' from 'simpleeval'`。
+**AI 给的第一版**：把后端和前端也容器化，写了一个 `docker compose up` 的骨架，依赖顺序用默认的 `depends_on`，healthcheck 只查 `/health`。但有几个问题它没有考虑：容器里读不到项目数据目录；IM Worker 容器里怎么访问后端；以及"镜像里的代码是否是最新源码"。
 
-**我改成**（当前 `core/tools.py:10`、`:304-319`）：
+**我改了什么、为什么：**
 
-```python
-# 摘录：core/tools.py（省略白名单校验与空表达式分支）
-from simpleeval import EvalWithCompoundTypes
+1. `depends_on` 改成 `condition: service_healthy`，Chroma 加健康检查——否则后端先起来、向量库还没就绪，上传文档就会失败。
+2. 容器内显式指定 `PROJECT_ROOT=/app`。代码在 `/app/core`，用 `Path(__file__).parents[2]` 算项目根目录会得到 `/`，Mock 数据路径全部错位；这个问题在本地跑永远发现不了。
+3. 新增 `INTERNAL_API_BASE_URL`：IM Worker 是独立容器，工具里用 `localhost:8000` 调的是 Worker 自己而不是后端，compose 里给它 `http://backend:8000`；本地运行则保持默认值。
+4. `start.sh` / `start.ps1` 在 compose 之后等 `/health`，知识库为空时自动灌入示例文档，失败时打印是哪个服务没起来。
 
-    try:
-        evaluator = EvalWithCompoundTypes()
-        result = evaluator.eval(expression)
-        return json.dumps({"result": result, "expression": expression}, ensure_ascii=False)
-    except Exception as e:
-        return json.dumps({"error": f"计算失败：{str(e)}"}, ensure_ascii=False)
-```
+**为什么这么改**：题目要的"一条命令"不是把命令拼在一起，而是**进程边界要和配置边界对齐**。进程进了容器，跨进程的地址就必须显式配置；否则本地测试全绿、演示当场报错。改完后 `docker compose up -d --build` 一条命令起四个服务，干净机器上也能复现。
 
-**为什么改**：
+## 3. 一次 AI 把我带沟里
 
-1. `except (NumberNotDefined, Exception)` 冗余，`Exception` 已覆盖一切，多写一个名字只让 import 更容易炸；
-2. 这个名字不存在。`uv.lock` 锁的 simpleeval 1.0.8 导出的是 `NameNotDefined`；我在 venv 里跑 `python -c "from simpleeval import NumberNotDefined"`，今天仍能复现同一个 ImportError；
-3. 炸点比想象靠前：`tools.py` import 失败会连累 `core/agent.py`，`api/chat.py` 的 `from core.agent import run_agent` 在函数体内，所以路由能注册、请求进来才 500。
+**发生了什么**：首版路线是 Claude Code 给的"本地开发模式"——它在文档里让我开四个终端，分别跑 Chroma、后端、前端、IM Worker。我照着做了很久，每次都要手动确认哪个窗口有没有报错，开发中的每个验证步骤都得我本人盯着终端完成。
 
-**本地为什么没发现**：容器是 24 小时前构建的（`docker compose ps` 里 backend 的 CREATED 为 24 hours ago），我改完只起了本地 uvicorn。此后规矩：改完必须 `docker compose up -d --build`，再打一次 `/health` 和 `/api/chat/stream`。
+**怎么发现的**：不是某个报错提醒我，而是**对照验收条件逐条打勾**时发现的。题目里的"一条命令启动"和"错误兜底"，这条路线一条都不满足：启动要四个终端，"进程挂了自动恢复"更无从谈起。而且一旦某个窗口崩了，坏的是整条链路，但错误只留在我没看的那个终端里。
 
-改动范围我也刻意收窄：只动 import 行和 `except` 那一句，白名单正则、空表达式分支、`ensure_ascii=False` 全部保持原样，方便出问题时一眼看出是哪一处引起的。
+**怎么收拾的**：没有在这个路线上继续打补丁，而是换路线。先让 Claude 把项目现状打包给 Codex 接手；Codex 能自动开发、自动跑测试，但在 Docker 上反复卡住（基础镜像拉取、容器里的路径、重建镜像后没验证），于是我让它把问题整理出来，再把 Claude 给的判断交给 Codex 对比两条路线的优劣，确认题目要求后再合并；最后让 DeepSeek 重新给了一版路线，落到"Compose 统一编排 + 跨容器地址显式配置"上，并补了启动脚本和健康检查。
 
-## 3. 一次 AI 把我带沟里：说好的流式，其实是整块吐
-
-**发生了什么**：要求"边生成边显示"。AI 给的 `run_agent` 在工具循环里调的是非流式 `chat()`，整段回答生成完才 `yield final_text` 一次性下发，代码里还留了句自述"直接 yield 已生成完整文本（非流式生成）"——这句注释已随旧实现删掉；前端 SSE 只是把这一整块包成一个 `data:` 帧。
-
-**怎么发现的**：`curl -N` 打 `/api/chat/stream` 只收到一个 data 帧；回头读代码，注释自己招了。更麻烦的是当时的交接文档写着"支持真 SSE 流式"，我先信了文档。
-
-**怎么收拾**：`core/llm.py` 的 `chat_stream` 补工具调用分片累积（协议里 `tool_calls` 按 `index` 分片下发，`arguments` 要拼字符串）；`run_agent` 改成 `async for event in chat_stream(...)`，`delta` 直接 `yield`；补回归测试 `test_agent_streams_in_multiple_frames`，断言帧数 ≥ 2 且 `"".join(frames)` 等于完整句子——只断"有输出"抓不到伪流式。
-
-同类还有一次：钉钉 SDK 把连接 `ticket` 明文打进日志，`im_worker.py:29-46` 的 `DingTalkLogFilter` 换成 `[REDACTED]`，顺手修了 SDK 那条 `record.args` 是 dict 而非 tuple 的格式化异常。
-
-还有一次更隐蔽的：钉钉里实测 Q4「员工 001 是哪个部门的？」整条挂掉，回答是「工具执行失败，连接失败」，而同样的问答在 Web 调试页一直是好的。原因是工具层用 `http://localhost:{APP_PORT}` 调自己的 Mock API——后端容器里成立，但 IM Worker 是**另一个容器**，它里面的 `localhost` 不是后端。定位方法是进 `xiaosu-im-worker-1` 里 `python -c "httpx.get('http://localhost:8000/...')"` 复现连接失败、换成 `http://backend:8000` 立刻 200。修复：新增 `INTERNAL_API_BASE_URL` 配置，compose 里给 im-worker 指向 `http://backend:8000`，并补了两条配置测试防回归。教训是"同一个函数在两种部署形态下跑"，验证必须覆盖两种形态，不能只在 Web 端跑通。
+**教训**：AI 默认优化的是"能不能跑通"，不会替你守硬性约束。约束要先写进 prompt 和验收清单，再让它动手；否则它会给你一条自己觉得正确、但不符合项目要求的路线。
 
 ## 4. 怎么验证 AI 生成的代码是对的
 
-1. **Mock LLM 跑循环**：`cd backend && uv run pytest tests/ -v`。四个测试文件、二十余条用例，`patch("core.agent.chat_stream")` 按轮次返回"先 tool_calls、再文本"，不需要真实 Key；`test_reject_when_similarity_below_threshold` 验 0.25 相似度被拒。
-2. **契约级复现 + 容器冒烟**：先在最小上下文复现，确认根因再改；改完 `docker compose up -d --build` → `curl /health` → `POST /api/chat/stream` → `docker compose logs backend`。
-3. **真实 IM 联调**：`logs/local-im-worker-verified.out.log` 里三次 `im.replied` 的 `latency_ms` 是 5453 / 7764 / 2781，`tool.execute search_knowledge` 按轮出现，`endpoint is` 行已是 `[REDACTED]`，同名 `.err.log` 0 行。
-4. **数据面核查**：直接开 SQLite 看 `documents.mime_type`，当初三篇 `.md` 全是 `application/octet-stream`（`.txt` 是 `text/plain`），回查到 `api/documents.py` 的 `file.content_type or "application/octet-stream"`——浏览器上传 .md 不带 MIME。后来按扩展名兜底映射（`MIME_BY_EXTENSION`）修掉，新上传的文档 MIME 正确。
-5. **阈值不拍脑袋**：实测检索分布，正样本 0.59–0.75，负样本 0.31–0.43（"CEO 的家庭住址"0.434、"2030 年的销售目标"0.377），0.45 落在空隙里；再把阈值推到 0 和 1 两端各跑一遍验边界。测量脚本没入库【待你确认：是否补成 `scripts/eval_threshold.py`】。
-6. **版本对齐**：`uv.lock` 与 compose 镜像都是 chromadb 1.5.9，venv 里 `chromadb.__version__` 也是 1.5.9；但 `docker image ls` 里还躺着一个 0.5.23（24 个月前），而 `pyproject.toml` 写的是 `chromadb>=0.5.23`。
-7. **看日志里的状态迁移**：改完只看接口返回不够，还要看 `logs/app.log` 里 structlog 的 event 名是否按预期出现（`document.upload` → `document.indexed`，对话侧是 `tool.execute` → `im.replied`），状态机走错时这一步最先暴露。
-8. **引用能不能点开**：`GET /api/documents/chunks/{chunk_id}` 返回原文片段和 `document_deleted` 标记，用来确认"答案里引的那段原文还在"，而不是只看引用标题对不对。
+1. **单元测试优先，Mock 掉模型**：`pytest` 28 条，Mock LLM 按轮返回"先工具调用、再文本"，断言工具名、引用和 token；流式单独断言"帧数 ≥ 2 且拼接后等于完整句子"——只看页面文字出现，会把伪流式放过去。
+2. **接口级冒烟，不看 UI**：`scripts/eval_acceptance.py` 直接打 `/api/chat/stream`，13 条用例覆盖问答、引用、多用户隔离；`scripts/eval_container.py` 覆盖同名替换、删除生效、引用原文。
+3. **按部署形态分别验证**：本地、后端容器、IM Worker 容器各验一遍。第 2 节的 `localhost` 问题就是只在 IM 形态暴露的，Web 端一直正常。
+4. **数据面核对**：直接查 SQLite，确认 `documents.status/chunk_count`、`messages.tokens_used`、`citations` 真的写进去了，避免"页面显示了但没落库"。
+5. **真实入口验收**：在钉钉里发消息，看 `logs/app.log` 的 `im.message_received → tool.execute → im.replied` 链路、延迟和回复内容。
+6. **故障演练**：`scripts/fault-drill.sh` 把 LLM Key 临时换成无效值，确认回复是「服务暂时不可用」而不是一直转圈，也不需要改 `.env`。
 
 ## 5. 如果再做一遍
 
-1. **先定契约再让 AI 写实现**：依赖版本、要用的符号、错误码列清楚再开工，import 行和接口签名自己写。上面那个 ImportError 就是"让 AI 顺手写 import"的代价。
-2. **每个交付都要一条可执行验证**：不给 `curl` 或 `pytest` 的"已完成"不算完成——伪流式就是没有验收标准才混过去的。
-3. **禁止宽泛 except**：只 catch 具体异常；面向用户的错误不回显供应商响应正文（`knowledge.py` 的 `_embedding_error_message` 按 401/403/404/429/5xx 分类）。
-4. **环境一致性进流程**：改完 rebuild，版本号写死不用 `>=`，Embedding 与 LLM 的 Key / Base URL 分开（DeepSeek 不提供 embedding）。
-5. **不让 AI 写"完成度声明"**：注释和文档里"支持真流式"这类话必须由代码事实支撑；现在的做法是从代码和日志摘证据写文档，写完逐条对一遍。
-6. **把 AI 用成 reviewer，而不只是 author**：让它先读我的 diff 找边界漏洞（并发、空结果、超时），比让它从零写新模块产出更稳定——新模块我自己写骨架，AI 填分支。
+1. **一个 AI 主开发、一个 AI 独立 review，不要多 AI 接力。** 这次每换一次工具都要重新交代背景，路线也跟着漂；主开发的 AI 保持连续上下文，review 的 AI 只看契约、边界和验收结果，不参与写代码。
+2. **先写验收条件，再让 AI 写代码。** "一条命令启动""流式必须多帧""引用能点开原文"这类可判断的标准先落成清单，AI 的产出逐条对照，而不是靠感觉判断。
+3. **依赖和环境以锁文件、运行实例为准。** 改完必须 `docker compose up -d --build` 并在容器里冒烟；本地 venv 通过不等于交付形态通过。
+4. **每个交付都要带一条可执行验证**：测试、curl 或端到端步骤，给不出验证的"已完成"不算完成。
+5. **不让 AI 写自己没验证过的结论。** 注释和文档里"支持真流式"这类话，必须能从日志、测试或运行结果里找到证据。
 
-> 本文只记录能在仓库代码与日志中核实的内容。
-
-> 本文由 AI 编程助手基于项目实际代码与日志起草，待作者核对。
+> 本文记录的是开发过程中的真实经历；原始对话未逐字保留，Prompt 为按当时意图的复述，代码细节均可在仓库中核对。
