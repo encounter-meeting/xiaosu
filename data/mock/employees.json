@@ -1,0 +1,12 @@
+[
+  {"id": "001", "name": "张三", "dept": "研发部", "level": "P5", "phone": "138xxxx0001", "email": "zhangsan@demo.com", "active": true},
+  {"id": "002", "name": "李四", "dept": "销售部", "level": "P4", "phone": "138xxxx0002", "email": "lisi@demo.com", "active": true},
+  {"id": "003", "name": "王五", "dept": "产品部", "level": "P6", "phone": "138xxxx0003", "email": "wangwu@demo.com", "active": true},
+  {"id": "004", "name": "赵六", "dept": "运营部", "level": "P3", "phone": "138xxxx0004", "email": "zhaoliu@demo.com", "active": true},
+  {"id": "005", "name": "陈七", "dept": "市场部", "level": "P4", "phone": "138xxxx0005", "email": "chenqi@demo.com", "active": true},
+  {"id": "006", "name": "刘八", "dept": "研发部", "level": "P7", "phone": "138xxxx0006", "email": "liuba@demo.com", "active": true},
+  {"id": "007", "name": "孙九", "dept": "人力资源部", "level": "P5", "phone": "138xxxx0007", "email": "sunjiu@demo.com", "active": true},
+  {"id": "008", "name": "周十", "dept": "财务部", "level": "P4", "phone": "138xxxx0008", "email": "zhoushi@demo.com", "active": true},
+  {"id": "009", "name": "吴十一", "dept": "销售部", "level": "P5", "phone": "138xxxx0009", "email": "wushiyi@demo.com", "active": true},
+  {"id": "010", "name": "郑十二", "dept": "研发部", "level": "P4", "phone": "138xxxx0010", "email": "zhengshier@demo.com", "active": false}
+]
