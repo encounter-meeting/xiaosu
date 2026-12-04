@@ -62,26 +62,31 @@ async def health():
 
 @app.get("/api/status")
 async def status():
-    """系统状态：模型配置情况（不回显 Key）。"""
-    s = get_settings()
+    """系统状态：当前生效模型、IM 最近活动（不回显 Key）。"""
+    from core.runtime import get_effective_llm_model
+
+    settings = get_settings()
     return {
-        "llm_model": s.llm_model or None,
-        "embedding_model": s.embedding_model or None,
-        "llm_configured": bool(s.llm_api_key),
-        "embedding_configured": bool(s.embedding_api_key),
-        "im_platform": s.im_platform,
-        "rag_threshold": s.rag_reject_threshold,
+        "llm_model": (await get_effective_llm_model()) or None,
+        "llm_model_env": settings.llm_model or None,
+        "embedding_model": settings.embedding_model or None,
+        "llm_configured": bool(settings.llm_api_key),
+        "embedding_configured": bool(settings.embedding_api_key),
+        "im_platform": settings.im_platform,
+        "im_last_event_at": await repos.get_last_im_event_at(),
+        "rag_threshold": settings.rag_reject_threshold,
     }
 
 
 # ── 路由挂载（后续阶段逐步启用） ──
 def _register_routes() -> None:
-    from api import documents, chat, logs_api, mock_api
+    from api import documents, chat, logs_api, mock_api, settings_api
 
     app.include_router(documents.router)
     app.include_router(chat.router)
     app.include_router(logs_api.router)
     app.include_router(mock_api.router)
+    app.include_router(settings_api.router)
 
 
 # 测试/开发模式下可单独 import main 不挂路由

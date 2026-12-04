@@ -30,7 +30,7 @@
 | 检索问答 | 基于知识库回答并附**可点击的原文引用**（文件 + 标题路径/页码 + 段落，前端弹层高亮）；**流式输出**（SSE 逐 token 下发）；多轮上下文；**拒答双保险**（相似度阈值硬过滤 + System Prompt 软约束） |
 | 工具调用 | 6 个工具：`search_knowledge`、`get_employee`、`query_attendance`、`aggregate_orders`、`current_time`、`calculator`（simpleeval 受限解析，非 eval）。由模型自主决定调用哪个，无 if-else 路由 |
 | IM 接入 | 钉钉机器人 Stream 模式（WebSocket 长连接，免公网/免 ngrok）；按 `channel + user_id + conversation_id` 隔离会话；`message_id` 幂等去重；「正在查询…」前置提示；超时/异常友好兜底 |
-| Web 后台 | 文档管理（上传/轮询状态/确认删除）、对话日志（问、答、工具调用、引用、Token、延迟、状态）、系统状态、调试对话页 |
+| Web 后台 | 文档管理（上传/轮询状态/确认删除）、对话日志（问、答、工具调用、引用、Token、延迟、状态）、系统状态（当前模型、切换模型、IM 最近活动、Key 是否已配置）、调试对话页 |
 | 工程化 | `docker compose up --build` 一条命令起全栈；配置外置；结构化 JSON 日志；Mock LLM 测试；单文件 ≤ 500 行、单目录 ≤ 8 文件 |
 
 ---
@@ -172,7 +172,7 @@ cd frontend && pnpm install && pnpm dev       # 另开终端
 ### 单元测试
 
 ```bash
-cd backend && uv run pytest tests/ -v      # 28 条，Mock LLM，不需要真实 Key
+cd backend && uv run pytest tests/ -v      # 31 条，Mock LLM，不需要真实 Key
 ```
 
 ### 接口自测
@@ -180,8 +180,8 @@ cd backend && uv run pytest tests/ -v      # 28 条，Mock LLM，不需要真实
 需要服务已启动、知识库已导入：
 
 ```bash
-python scripts/eval_acceptance.py     # 问答链路 + 引用可点 + 多用户隔离
-python scripts/eval_container.py      # Mock API / 同名替换 / 删除生效 / 引用原文
+python scripts/eval/acceptance.py     # 问答链路 + 引用可点 + 多用户隔离
+python scripts/eval/container.py      # Mock API / 同名替换 / 删除生效 / 引用原文
 ```
 
 最近一次结果：**13/13 通过**，记录见 [docs/自测记录.md](docs/自测记录.md)。

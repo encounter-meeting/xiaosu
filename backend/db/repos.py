@@ -201,6 +201,36 @@ async def get_conversation_logs(limit: int = 100, offset: int = 0) -> list[dict]
         return logs
 
 
+# ── 运行时设置（数据库覆盖 .env） ────────────────────────
+
+async def get_setting(key: str) -> str | None:
+    async with get_conn() as conn:
+        rows = await conn.execute_fetchall(
+            "SELECT value FROM settings WHERE key=?", (key,)
+        )
+        return str(rows[0]["value"]) if rows else None
+
+
+async def set_setting(key: str, value: str) -> None:
+    async with get_conn() as conn:
+        await conn.execute(
+            "INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)"
+            " ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+            (key, value, _now()),
+        )
+        await conn.commit()
+
+
+async def get_last_im_event_at() -> str | None:
+    """最近一次 IM 事件时间，后台用它展示「IM 是否在线」。"""
+    async with get_conn() as conn:
+        rows = await conn.execute_fetchall(
+            "SELECT MAX(processed_at) AS last FROM processed_events"
+        )
+        value = rows[0]["last"] if rows else None
+        return str(value) if value else None
+
+
 # ── 幂等事件 ──────────────────────────────────────────────
 
 async def is_event_processed(event_id: str) -> bool:

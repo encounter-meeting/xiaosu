@@ -30,11 +30,12 @@ def _get_client() -> AsyncOpenAI:
 
 async def chat(messages: list[dict], tools: list[dict] | None = None) -> dict:
     """非流式调用。返回 {content, tool_calls, tokens_used}。"""
-    s = get_settings()
+    from core.runtime import get_effective_llm_model
+
     client = _get_client()
 
     kwargs: dict = {
-        "model": s.llm_model,
+        "model": await get_effective_llm_model(),
         "messages": messages,
     }
     if tools:
@@ -66,11 +67,12 @@ async def chat_stream(
     - {"type": "tool_calls", "tool_calls": [...]} 本轮要求调用的工具（在 done 之前）
     - {"type": "done", "tokens_used": N}         本轮结束（N 可能为 None）
     """
-    s = get_settings()
+    from core.runtime import get_effective_llm_model
+
     client = _get_client()
 
     kwargs: dict = {
-        "model": s.llm_model,
+        "model": await get_effective_llm_model(),
         "messages": messages,
         "stream": True,
         "stream_options": {"include_usage": True},

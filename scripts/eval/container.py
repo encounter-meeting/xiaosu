@@ -12,7 +12,8 @@ os.environ.setdefault("NO_PROXY", "localhost,127.0.0.1")
 os.environ.setdefault("no_proxy", "localhost,127.0.0.1")
 
 BASE = "http://localhost:8000"
-ROOT = Path(__file__).resolve().parent.parent
+# 脚本在 scripts/eval/ 下，仓库根目录要向上三级
+ROOT = Path(__file__).resolve().parent.parent.parent
 KNOWLEDGE = ROOT / "data" / "knowledge"
 
 
