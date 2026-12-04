@@ -41,3 +41,7 @@ Thumbs.db
 
 # 鍚戦噺搴撴寔涔呭寲鏁版嵁
 chroma_data/
+
+# TypeScript 增量构建缓存
+*.tsbuildinfo
+
