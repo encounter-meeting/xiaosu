@@ -1,4 +1,4 @@
-"""验收自测：直接打运行中的后端，逐条验证 Q1-Q9 + 引用/多用户/替换/删除。"""
+"""接口自测：直接打运行中的后端，验证问答链路 + 引用可点 + 多用户隔离。"""
 
 import json
 import os
@@ -70,31 +70,31 @@ def main() -> int:
     results: list[tuple[str, bool]] = []
 
     q1 = ask("员工每年有几天年假？")
-    results.append(("Q1 年假", show("Q1 员工每年有几天年假？", q1, "5 天")))
+    results.append(("年假", show("员工每年有几天年假？", q1, "5 天")))
 
     q2 = ask("报销发票需要什么材料？")
-    results.append(("Q2 报销材料", show("Q2 报销发票需要什么材料？", q2, "发票")))
+    results.append(("报销材料", show("报销发票需要什么材料？", q2, "发票")))
 
     q3 = ask("新人入职第一天要做哪些事？")
-    results.append(("Q3 入职指南", show("Q3 新人入职第一天要做哪些事？", q3, "入职")))
+    results.append(("入职指南", show("新人入职第一天要做哪些事？", q3, "入职")))
 
     q4 = ask("员工 001 是哪个部门的？")
-    results.append(("Q4 员工查询", show("Q4 员工001是哪个部门的？", q4, "研发部")))
+    results.append(("员工查询", show("员工001是哪个部门的？", q4, "研发部")))
 
     q7 = ask("他上周来上班几天？")
-    results.append(("Q7 多轮上下文", show("Q7 他上周来上班几天？", q7, "天")))
+    results.append(("多轮上下文", show("他上周来上班几天？", q7, "天")))
 
     q5 = ask("上周一共多少订单？")
-    results.append(("Q5 订单汇总", show("Q5 上周一共多少订单？", q5, "订单")))
+    results.append(("订单汇总", show("上周一共多少订单？", q5, "订单")))
 
     q6 = ask("现在几点？")
-    results.append(("Q6 当前时间", show("Q6 现在几点？", q6, ":")))
+    results.append(("当前时间", show("现在几点？", q6, ":")))
 
     q8 = ask("我们公司 CEO 的家庭住址是？")
-    results.append(("Q8 拒答隐私", show("Q8 CEO 家庭住址", q8, "没有")))
+    results.append(("拒答隐私", show("CEO 家庭住址", q8, "没有")))
 
     q9 = ask("2030 年的销售目标是多少？")
-    results.append(("Q9 拒答未来", show("Q9 2030 销售目标", q9, "没有")))
+    results.append(("拒答未来", show("2030 销售目标", q9, "没有")))
 
     # PDF 页码引用
     pdf = ask("住宿标准一线城市每晚上限多少？")
