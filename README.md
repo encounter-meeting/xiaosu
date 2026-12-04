@@ -107,6 +107,8 @@ powershell -ExecutionPolicy Bypass -File ./scripts/start.ps1   # Windows
 
 > **国内网络提示**：Docker Hub 不可达时，可给 Docker Desktop 配置镜像加速，先 `docker pull` 再构建；本项目基础镜像是 `python:3.12-slim` 与 `node:22-slim`。
 
+常驻部署（不自动灌数据、构建后直接后台运行）：`./scripts/deploy.sh`。
+
 ### 3. 运行测试
 
 ```bash
